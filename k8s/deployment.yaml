@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: conexao-solidaria-donation-worker
+  namespace: conexao-solidaria
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: conexao-solidaria-donation-worker
+  template:
+    metadata:
+      labels:
+        app: conexao-solidaria-donation-worker
+    spec:
+      containers:
+        - name: donation-worker
+          image: conexao-solidaria-donation-worker:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: ConnectionStrings__Postgres
+              valueFrom:
+                secretKeyRef:
+                  name: donation-worker-secrets
+                  key: POSTGRES_CONNECTION_STRING
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: donation-worker-secrets
+                  key: RABBITMQ_USERNAME
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: donation-worker-secrets
+                  key: RABBITMQ_PASSWORD
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 300m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: conexao-solidaria-donation-worker
+  namespace: conexao-solidaria
+spec:
+  selector:
+    app: conexao-solidaria-donation-worker
+  ports:
+    - port: 8080
+      targetPort: 8080

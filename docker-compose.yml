@@ -1,0 +1,24 @@
+name: conexao-solidaria-donation-worker
+
+networks:
+  conexao-solidaria-net:
+    external: true # criada pelo docker-compose do conexao-solidaria-infra
+
+services:
+  donation-worker:
+    build:
+      context: .
+      secrets:
+        - nuget_token
+    ports:
+      - "8082:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=conexaosolidaria;Username=conexaosolidaria;Password=conexaosolidaria"
+      RABBITMQ_USERNAME: conexaosolidaria
+      RABBITMQ_PASSWORD: conexaosolidaria
+    networks: [conexao-solidaria-net]
+
+secrets:
+  nuget_token:
+    environment: GITHUB_PACKAGES_TOKEN

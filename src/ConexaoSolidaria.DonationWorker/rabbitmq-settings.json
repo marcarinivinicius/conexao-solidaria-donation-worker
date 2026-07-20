@@ -1,0 +1,22 @@
+{
+  "BrokerHost": "rabbitmq",
+  "HostPort": 5672,
+  "VirtualHostPath": "/",
+  "UsernameEnvVar": "RABBITMQ_USERNAME",
+  "PasswordEnvVar": "RABBITMQ_PASSWORD",
+  "ClientName": "conexao-solidaria-donation-worker",
+  "Consumers": [
+    {
+      "Exchange": "conexao-solidaria.doacoes",
+      "RoutingKey": "doacao-recebida",
+      "Queue": "conexao-solidaria.doacoes.donation-worker",
+      "DeclareExchangeType": "direct",
+      "DeclareExchangeDurable": true,
+      "DeclareQueueDurable": true,
+      "DeclareQueueAutoDelete": false,
+      "AutoAck": false,
+      "NackOnHandlerException": true,
+      "RequeueNackedMessages": true
+    }
+  ]
+}
