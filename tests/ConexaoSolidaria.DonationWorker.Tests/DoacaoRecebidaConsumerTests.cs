@@ -23,25 +23,38 @@ public class DoacaoRecebidaConsumerTests
     public async Task Handle_ComEventoValido_DeveSomarValorNaCampanhaERetornarSucesso()
     {
         var evento = new DoacaoRecebidaEvent(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 150m, DateTime.UtcNow);
-        _repository.SomarValorArrecadadoAsync(evento.CampanhaId, evento.Valor, Arg.Any<CancellationToken>())
-            .Returns(true);
+        _repository.SomarValorArrecadadoAsync(evento.DoacaoId, evento.CampanhaId, evento.DoadorId, evento.Valor, evento.RecebidaEm, Arg.Any<CancellationToken>())
+            .Returns((CampanhaEncontrada: true, JaProcessada: false));
 
         var resultado = await _consumer.Handle(1, false, null!, ToBody(evento), CancellationToken.None);
 
         Assert.True(resultado.IsSucceeded);
-        await _repository.Received(1).SomarValorArrecadadoAsync(evento.CampanhaId, evento.Valor, Arg.Any<CancellationToken>());
+        await _repository.Received(1).SomarValorArrecadadoAsync(evento.DoacaoId, evento.CampanhaId, evento.DoadorId, evento.Valor, evento.RecebidaEm, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_QuandoCampanhaNaoExiste_DeveRetornarSucessoMesmoAssim()
     {
         var evento = new DoacaoRecebidaEvent(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 150m, DateTime.UtcNow);
-        _repository.SomarValorArrecadadoAsync(evento.CampanhaId, evento.Valor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repository.SomarValorArrecadadoAsync(evento.DoacaoId, evento.CampanhaId, evento.DoadorId, evento.Valor, evento.RecebidaEm, Arg.Any<CancellationToken>())
+            .Returns((CampanhaEncontrada: false, JaProcessada: false));
 
         var resultado = await _consumer.Handle(1, false, null!, ToBody(evento), CancellationToken.None);
 
         // Sucesso (ack) mesmo sem achar a campanha - reprocessar nao resolveria.
+        Assert.True(resultado.IsSucceeded);
+    }
+
+    [Fact]
+    public async Task Handle_QuandoDoacaoJaProcessada_DeveIgnorarSemErro()
+    {
+        var evento = new DoacaoRecebidaEvent(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 150m, DateTime.UtcNow);
+        _repository.SomarValorArrecadadoAsync(evento.DoacaoId, evento.CampanhaId, evento.DoadorId, evento.Valor, evento.RecebidaEm, Arg.Any<CancellationToken>())
+            .Returns((CampanhaEncontrada: true, JaProcessada: true));
+
+        var resultado = await _consumer.Handle(1, redelivered: true, null!, ToBody(evento), CancellationToken.None);
+
+        // Redelivery do RabbitMQ da mesma doacao - idempotente, sucesso sem duplicar.
         Assert.True(resultado.IsSucceeded);
     }
 
@@ -51,7 +64,8 @@ public class DoacaoRecebidaConsumerTests
         var resultado = await _consumer.Handle(1, false, null!, Encoding.UTF8.GetBytes("nao-e-json"), CancellationToken.None);
 
         Assert.True(resultado.IsSucceeded);
-        await _repository.DidNotReceive().SomarValorArrecadadoAsync(Arg.Any<Guid>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().SomarValorArrecadadoAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<decimal>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -62,7 +76,8 @@ public class DoacaoRecebidaConsumerTests
         var resultado = await _consumer.Handle(1, false, null!, ToBody(evento), CancellationToken.None);
 
         Assert.True(resultado.IsSucceeded);
-        await _repository.DidNotReceive().SomarValorArrecadadoAsync(Arg.Any<Guid>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().SomarValorArrecadadoAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<decimal>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     private static byte[] ToBody(DoacaoRecebidaEvent evento) => Encoding.UTF8.GetBytes(JsonSerializer.Serialize(evento));

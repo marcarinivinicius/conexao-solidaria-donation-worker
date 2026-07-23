@@ -37,9 +37,17 @@ public class DoacaoRecebidaConsumer(
             return ClientConsumerResponse.Success();
         }
 
-        var atualizou = await repository.SomarValorArrecadadoAsync(evento.CampanhaId, evento.Valor, cancellationToken);
+        var (campanhaEncontrada, jaProcessada) = await repository.SomarValorArrecadadoAsync(
+            evento.DoacaoId, evento.CampanhaId, evento.DoadorId, evento.Valor, evento.RecebidaEm, cancellationToken);
 
-        if (!atualizou)
+        if (jaProcessada)
+        {
+            logger.LogInformation(
+                "Doacao {DoacaoId} ja tinha sido processada - redelivery do RabbitMQ, ignorando", evento.DoacaoId);
+            return ClientConsumerResponse.Success();
+        }
+
+        if (!campanhaEncontrada)
         {
             logger.LogError(
                 "Campanha {CampanhaId} nao encontrada para a doacao {DoacaoId}", evento.CampanhaId, evento.DoacaoId);

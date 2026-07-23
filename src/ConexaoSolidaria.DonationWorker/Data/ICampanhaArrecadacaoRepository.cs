@@ -2,7 +2,9 @@ namespace ConexaoSolidaria.DonationWorker.Data;
 
 public interface ICampanhaArrecadacaoRepository
 {
-    // Retorna false se a campanha nao existir - o consumer decide o que fazer
-    // (nack sem requeue, por exemplo, ja que reprocessar nao vai resolver).
-    Task<bool> SomarValorArrecadadoAsync(Guid campanhaId, decimal valor, CancellationToken cancellationToken);
+    // Idempotente: DoacaoId ja processado (redelivery do RabbitMQ) nao soma
+    // de novo - JaProcessada=true nesse caso. CampanhaEncontrada so importa
+    // quando JaProcessada=false (primeira vez processando essa doacao).
+    Task<(bool CampanhaEncontrada, bool JaProcessada)> SomarValorArrecadadoAsync(
+        Guid doacaoId, Guid campanhaId, Guid doadorId, decimal valor, DateTime recebidaEm, CancellationToken cancellationToken);
 }
