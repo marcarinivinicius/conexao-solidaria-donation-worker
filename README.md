@@ -8,6 +8,17 @@ correspondente no Postgres — é essa a peça que fecha o requisito de
 "comunicação assíncrona": a API nunca escreve o valor arrecadado
 diretamente, só publica o evento.
 
+## Idempotência (redelivery do RabbitMQ)
+
+`SomarValorArrecadadoAsync` é um upsert atômico (uma query só) contra a
+tabela `doacoes_processadas` (schema do `campaign-api`, coluna
+`AplicadoEm` nullable): a soma só roda na primeira vez que o worker toca
+um `DoacaoId`, seja porque a linha é nova, seja porque o `campaign-api` já
+tinha reservado ela antes (header `Idempotency-Key`, `AplicadoEm` ainda
+nulo). Se o RabbitMQ reentregar a mesma mensagem depois de já aplicada, o
+worker detecta (`AplicadoEm` preenchido) e não soma de novo — só loga e
+faz ack. Ver `Data/CampanhaArrecadacaoRepository.cs` pro SQL completo.
+
 ## Por que não é uma Clean Architecture "completa"
 
 O worker tem uma única responsabilidade (consumir a fila e rodar um
@@ -98,4 +109,5 @@ dotnet test
 
 Cobre o `DoacaoRecebidaConsumer`: evento válido soma o valor, campanha
 inexistente não trava a fila (ack mesmo assim — reprocessar não resolveria),
-mensagem malformada é descartada e valor zero/negativo é ignorado.
+doação já processada (redelivery) é ignorada sem duplicar, mensagem
+malformada é descartada e valor zero/negativo é ignorado.
