@@ -38,7 +38,7 @@ rodando (é quem cria o schema `campanhas` via migrations).
 
 ```bash
 export GITHUB_PACKAGES_TOKEN=ghp_xxx
-dotnet nuget update source github-conexao-solidaria \
+dotnet nuget update source conexaoSolidaria \
   --username marcarinivinicius \
   --password $GITHUB_PACKAGES_TOKEN \
   --store-password-in-clear-text

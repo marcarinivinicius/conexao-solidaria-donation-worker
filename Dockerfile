@@ -5,7 +5,7 @@ COPY nuget.config .
 COPY *.sln .
 COPY src/ConexaoSolidaria.DonationWorker/*.csproj src/ConexaoSolidaria.DonationWorker/
 RUN --mount=type=secret,id=nuget_token \
-    dotnet nuget update source github-conexao-solidaria \
+    dotnet nuget update source conexaoSolidaria \
       --username marcarinivinicius \
       --password "$(cat /run/secrets/nuget_token)" \
       --store-password-in-clear-text \
